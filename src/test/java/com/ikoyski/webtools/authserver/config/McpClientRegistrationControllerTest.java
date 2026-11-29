@@ -452,10 +452,33 @@ class McpClientRegistrationControllerTest {
     }
 
     @Test
+    void acceptsExactOperatorConfiguredPrivateLanHttpCallback() {
+        String callback = "http://192.168.0.22:87/auth/callback";
+        assertEquals(Set.of(callback),
+                McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(callback));
+
+        Map<String, Object> request = Map.of(
+                "client_name", "Jarvis Command",
+                "redirect_uris", List.of(callback),
+                "grant_types", List.of("authorization_code", "refresh_token"),
+                "response_types", List.of("code"),
+                "token_endpoint_auth_method", "none",
+                "scope", "kanban.read kanban.write");
+        ResponseEntity<Map<String, Object>> response = controller(true, callback).register(request);
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        ArgumentCaptor<RegisteredClient> captor = ArgumentCaptor.forClass(RegisteredClient.class);
+        verify(clients).save(captor.capture());
+        assertEquals(Set.of(callback), captor.getValue().getRedirectUris());
+    }
+
+    @Test
     void rejectsUnsafeOperatorConfiguredRedirectUris() {
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
-                        "http://192.168.0.10:3000/auth/callback"));
+                        "http://203.0.113.10:3000/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://169.254.10.20:3000/auth/callback"));
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
                         "https://*.example.test/auth/callback"));
