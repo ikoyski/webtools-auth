@@ -1,5 +1,7 @@
 package com.ikoyski.webtools.authserver.config;
 
+import java.net.URI;
+import java.net.URISyntaxException;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.time.Instant;
@@ -91,6 +93,7 @@ public class McpClientRegistrationController {
     private final String mcpResource;
     private final String mcpBackendResource;
     private final String homelabMcpResource;
+    private final Set<String> additionalRedirectUris;
 
     public McpClientRegistrationController(
             RegisteredClientRepository clients,
@@ -98,13 +101,77 @@ public class McpClientRegistrationController {
             @Value("${auth.mcp.client-registration.enabled:false}") boolean enabled,
             @Value("${auth.resources.kanban-mcp.resource:}") String mcpResource,
             @Value("${auth.resources.kanban-mcp.backend-resource:}") String mcpBackendResource,
-            @Value("${auth.resources.homelab-mcp.resource:}") String homelabMcpResource) {
+            @Value("${auth.resources.homelab-mcp.resource:}") String homelabMcpResource,
+            @Value("${auth.mcp.client-registration.additional-redirect-uris:}") String additionalRedirectUris) {
         this.clients = clients;
         this.passwordEncoder = passwordEncoder;
         this.enabled = enabled;
         this.mcpResource = mcpResource == null ? "" : mcpResource.trim();
         this.mcpBackendResource = mcpBackendResource == null ? "" : mcpBackendResource.trim();
         this.homelabMcpResource = homelabMcpResource == null ? "" : homelabMcpResource.trim();
+        this.additionalRedirectUris = parseConfiguredAdditionalRedirectUris(additionalRedirectUris);
+    }
+
+    /**
+     * Additional callbacks are explicitly operator-configured, exact redirect URIs.
+     * HTTPS is preferred. HTTP is limited to loopback development callbacks and RFC1918
+     * IPv4 LAN callbacks, which must be individually allow-listed by the operator.
+     * Public HTTP, wildcards, query strings, fragments and user-info are rejected.
+     */
+    static boolean isPrivateLanIpv4(String host) {
+        if (host == null || !host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
+            return false;
+        }
+        String[] octets = host.split("\\.");
+        int[] parts = new int[4];
+        try {
+            for (int i = 0; i < 4; i++) {
+                parts[i] = Integer.parseInt(octets[i]);
+                if (parts[i] < 0 || parts[i] > 255) return false;
+            }
+        } catch (NumberFormatException ex) {
+            return false;
+        }
+        return parts[0] == 10
+                || (parts[0] == 172 && parts[1] >= 16 && parts[1] <= 31)
+                || (parts[0] == 192 && parts[1] == 168);
+    }
+    static Set<String> parseConfiguredAdditionalRedirectUris(String configured) {
+        if (configured == null || configured.isBlank()) {
+            return Set.of();
+        }
+        Set<String> result = new LinkedHashSet<>();
+        for (String candidate : configured.split(",")) {
+            String value = candidate.trim();
+            if (value.isEmpty()) {
+                continue;
+            }
+            try {
+                URI uri = new URI(value);
+                String scheme = uri.getScheme();
+                String host = uri.getHost();
+                boolean https = "https".equalsIgnoreCase(scheme) && host != null;
+                boolean loopbackHttp = "http".equalsIgnoreCase(scheme)
+                        && host != null
+                        && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host));
+                boolean privateLanHttp = "http".equalsIgnoreCase(scheme) && isPrivateLanIpv4(host);
+                int port = uri.getPort();
+                if ((!https && !loopbackHttp && !privateLanHttp)
+                        || port == 0 || port > 65535
+                        || uri.getRawUserInfo() != null
+                        || uri.getRawQuery() != null
+                        || uri.getRawFragment() != null
+                        || uri.getRawPath() == null
+                        || uri.getRawPath().isBlank()
+                        || value.contains("*")) {
+                    throw new IllegalArgumentException("additional redirect URIs must be exact HTTPS, HTTP loopback, or HTTP private-LAN IPv4 callback URLs");
+                }
+                result.add(uri.toASCIIString());
+            } catch (URISyntaxException ex) {
+                throw new IllegalArgumentException("additional redirect URIs must be valid absolute callback URLs", ex);
+            }
+        }
+        return Set.copyOf(result);
     }
 
     @PostMapping(path = "/oauth2/register", consumes = MediaType.APPLICATION_JSON_VALUE,
@@ -199,6 +266,8 @@ public class McpClientRegistrationController {
         }
 
         List<String> redirectUris = stringList(request.get("redirect_uris"), "redirect_uris", List.of());
+        Set<String> allowedRedirectUris = new LinkedHashSet<>(ALLOWED_REDIRECT_URIS);
+        allowedRedirectUris.addAll(additionalRedirectUris);
         boolean geminiDynamicRedirect = redirectUris.size() == 1
                 && GeminiRedirectUriValidator.isValidRedirectUri(
                         redirectUris.get(0), GeminiRedirectUriValidator.resourceHostSlug(homelabMcpResource));
@@ -209,7 +278,7 @@ public class McpClientRegistrationController {
         if (redirectUris.isEmpty() || redirectUris.size() > 2
                 || new LinkedHashSet<>(redirectUris).size() != redirectUris.size()
                 || (containsClaudeCodeLoopbackRedirect && !claudeCodeLoopbackRedirect)
-                || (!ALLOWED_REDIRECT_URIS.containsAll(redirectUris)
+                || (!allowedRedirectUris.containsAll(redirectUris)
                         && !geminiDynamicRedirect && !claudeCodeLoopbackRedirect)) {
             throw new IllegalArgumentException("redirect_uris must contain only approved Claude, Grok, Cursor, Gemini or Claude Code callback URLs");
         }

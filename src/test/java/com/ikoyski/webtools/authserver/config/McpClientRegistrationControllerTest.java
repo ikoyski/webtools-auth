@@ -5,6 +5,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.times;
@@ -424,8 +425,105 @@ class McpClientRegistrationControllerTest {
                 McpClientRegistrationController.grantTypeCategories(List.of(42)));
     }
 
+
+    @Test
+    void acceptsOnlyTheExactOperatorConfiguredJarvisCallback() {
+        String callback = "https://jarvis.example.test/auth/callback";
+        Map<String, Object> request = Map.of(
+                "client_name", "Jarvis Command - Kanban",
+                "redirect_uris", List.of(callback),
+                "grant_types", List.of("authorization_code", "refresh_token"),
+                "response_types", List.of("code"),
+                "token_endpoint_auth_method", "none",
+                "scope", "kanban.read kanban.write");
+
+        ResponseEntity<Map<String, Object>> accepted = controller(true, callback).register(request);
+        assertEquals(HttpStatus.CREATED, accepted.getStatusCode());
+
+        Map<String, Object> wrongCallback = Map.of(
+                "client_name", "Jarvis Command - Kanban",
+                "redirect_uris", List.of(callback + "/other"),
+                "grant_types", List.of("authorization_code", "refresh_token"),
+                "response_types", List.of("code"),
+                "token_endpoint_auth_method", "none",
+                "scope", "kanban.read kanban.write");
+        ResponseEntity<Map<String, Object>> rejected = controller(true, callback).register(wrongCallback);
+        assertEquals(HttpStatus.BAD_REQUEST, rejected.getStatusCode());
+    }
+
+    @Test
+    void acceptsExactOperatorConfiguredPrivateLanHttpCallback() {
+        String callback = "http://192.168.1.100:87/auth/callback";
+        assertEquals(Set.of(callback),
+                McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(callback));
+
+        Map<String, Object> request = Map.of(
+                "client_name", "Jarvis Command",
+                "redirect_uris", List.of(callback),
+                "grant_types", List.of("authorization_code", "refresh_token"),
+                "response_types", List.of("code"),
+                "token_endpoint_auth_method", "none",
+                "scope", "kanban.read kanban.write");
+        ResponseEntity<Map<String, Object>> response = controller(true, callback).register(request);
+        assertEquals(HttpStatus.CREATED, response.getStatusCode());
+        ArgumentCaptor<RegisteredClient> captor = ArgumentCaptor.forClass(RegisteredClient.class);
+        verify(clients).save(captor.capture());
+        assertEquals(Set.of(callback), captor.getValue().getRedirectUris());
+    }
+
+    @Test
+    void identifiesOnlyRfc1918PrivateLanIpv4Hosts() {
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("10.0.0.5"));
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("172.16.0.5"));
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("172.31.255.254"));
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("192.168.1.100"));
+
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("172.15.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("172.32.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("192.167.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("100.64.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("203.0.113.10"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("192.168.0.256"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("example.test"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("2001:db8::1"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4(null));
+    }
+
+    @Test
+    void rejectsUnsafeOperatorConfiguredRedirectUris() {
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://203.0.113.10:3000/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://169.254.10.20:3000/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "https://*.example.test/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "https://jarvis.example.test/auth/callback?next=https://evil.test"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "https://jarvis.example.test/auth/callback#fragment"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "https://user@jarvis.example.test/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://192.168.1.100:0/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://192.168.1.100:65536/auth/callback"));
+    }
+
     private McpClientRegistrationController controller(boolean enabled) {
+        return controller(enabled, "");
+    }
+
+    private McpClientRegistrationController controller(boolean enabled, String additionalRedirectUris) {
         return new McpClientRegistrationController(
-                clients, passwordEncoder, enabled, MCP_RESOURCE, BACKEND_RESOURCE, HOMELAB_RESOURCE);
+                clients, passwordEncoder, enabled, MCP_RESOURCE, BACKEND_RESOURCE, HOMELAB_RESOURCE,
+                additionalRedirectUris);
     }
 }

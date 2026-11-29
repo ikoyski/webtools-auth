@@ -105,3 +105,19 @@ If a service is directly reachable by untrusted clients, forwarded identity head
 A client whose service forwards the user's delegated access token to a second API needs both resource audiences. For Kanban MCP, configure the MCP resource and the backing Kanban API resource using `auth.resources.kanban-mcp.resource` and `auth.resources.kanban-mcp.backend-resource`. The Gateway's MCP route validates the MCP audience; the backing API route independently validates the Kanban API audience and Kanban scopes.
 
 Ordinary browser clients must receive only their own API audience.
+
+
+## Dynamic registration for first-party MCP clients
+
+For first-party MCP clients that use the restricted `/oauth2/register` endpoint, do not add a broad callback pattern. Configure the exact callback URL in the private Auth Server configuration:
+
+```yaml
+auth:
+  mcp:
+    client-registration:
+      additional-redirect-uris: ${JARVIS_OAUTH_REDIRECT_URI}
+```
+
+The setting accepts comma-separated exact HTTPS callback URLs, plus exact HTTP loopback callbacks for local development. Wildcards, non-loopback HTTP, query strings, fragments and user-info are rejected. The MCP client must send the exact same callback value during authorization and code exchange.
+
+DCR still applies its existing one-resource authorization policies. A Kanban MCP client receives the Kanban MCP and backing API audiences; a Homelab MCP client receives only the Homelab MCP audience. Keep those registrations separate.
