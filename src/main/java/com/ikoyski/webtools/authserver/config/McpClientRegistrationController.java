@@ -113,10 +113,29 @@ public class McpClientRegistrationController {
     }
 
     /**
-     * Extra exact callbacks are operator-configured for first-party MCP clients such as Jarvis.
-     * Only HTTPS callbacks are accepted, except explicit HTTP loopback callbacks for local development.
-     * Wildcards, query strings, fragments, user-info and non-loopback HTTP are rejected.
+     * Additional callbacks are explicitly operator-configured, exact redirect URIs.
+     * HTTPS is preferred. HTTP is limited to loopback development callbacks and RFC1918
+     * IPv4 LAN callbacks, which must be individually allow-listed by the operator.
+     * Public HTTP, wildcards, query strings, fragments and user-info are rejected.
      */
+    static boolean isPrivateLanIpv4(String host) {
+        if (host == null || !host.matches("[0-9]{1,3}(\\.[0-9]{1,3}){3}")) {
+            return false;
+        }
+        String[] octets = host.split("\\.");
+        int[] parts = new int[4];
+        try {
+            for (int i = 0; i < 4; i++) {
+                parts[i] = Integer.parseInt(octets[i]);
+                if (parts[i] < 0 || parts[i] > 255) return false;
+            }
+        } catch (NumberFormatException ex) {
+            return false;
+        }
+        return parts[0] == 10
+                || (parts[0] == 172 && parts[1] >= 16 && parts[1] <= 31)
+                || (parts[0] == 192 && parts[1] == 168);
+    }
     static Set<String> parseConfiguredAdditionalRedirectUris(String configured) {
         if (configured == null || configured.isBlank()) {
             return Set.of();
@@ -135,14 +154,17 @@ public class McpClientRegistrationController {
                 boolean loopbackHttp = "http".equalsIgnoreCase(scheme)
                         && host != null
                         && ("localhost".equalsIgnoreCase(host) || "127.0.0.1".equals(host));
-                if ((!https && !loopbackHttp)
+                boolean privateLanHttp = "http".equalsIgnoreCase(scheme) && isPrivateLanIpv4(host);
+                int port = uri.getPort();
+                if ((!https && !loopbackHttp && !privateLanHttp)
+                        || port == 0 || port > 65535
                         || uri.getRawUserInfo() != null
                         || uri.getRawQuery() != null
                         || uri.getRawFragment() != null
                         || uri.getRawPath() == null
                         || uri.getRawPath().isBlank()
                         || value.contains("*")) {
-                    throw new IllegalArgumentException("additional redirect URIs must be exact HTTPS or HTTP loopback callback URLs");
+                    throw new IllegalArgumentException("additional redirect URIs must be exact HTTPS, HTTP loopback, or HTTP private-LAN IPv4 callback URLs");
                 }
                 result.add(uri.toASCIIString());
             } catch (URISyntaxException ex) {
