@@ -127,6 +127,25 @@ The three pre-registered Homelab clients are separate from the Kanban MCP client
 
 These named clients are seeded by `ClientSeeder` when the Homelab resource and required client registration values are present. They do not need DCR and do not receive the Kanban backend audience. The named `homelab-grok` client has no client secret. A DCR-created Grok client is a separate flow and may be confidential using a server-generated secret.
 
+
+### Operator-configured first-party MCP callbacks
+
+A first-party MCP client such as Jarvis can use the restricted DCR endpoint without adding its callback to application code. Configure its exact callback URL in the private Auth Server configuration:
+
+```yaml
+auth:
+  mcp:
+    client-registration:
+      enabled: true
+      additional-redirect-uris: ${JARVIS_OAUTH_REDIRECT_URI}
+```
+
+Set `JARVIS_OAUTH_REDIRECT_URI` to the exact HTTPS callback served by that Jarvis deployment (for example, `https://jarvis.example.net/auth/callback`). For local development only, an exact `http://localhost:<port>/<path>` or `http://127.0.0.1:<port>/<path>` callback is permitted. Multiple callbacks may be supplied as a comma-separated property.
+
+The additional callback list is operator-controlled and is not an open redirect allowlist. The Auth Server rejects wildcard values, non-loopback HTTP, user-info, query strings and fragments. Jarvis must use the identical callback string in its OAuth authorization and token requests. Keep the setting in private deployment configuration; do not add broad domains or wildcard callbacks.
+
+This does not relax the existing scope/resource rules: Kanban registrations receive the Kanban MCP and backing API audiences, while Homelab registrations receive only the Homelab MCP audience. They must remain separate clients.
+
 ## Config Server properties
 
 The identity server expects its issuer, database, federated-provider credentials, signing-key paths and OAuth client registrations to be supplied through external configuration. MCP Dynamic Client Registration is controlled by `auth.mcp.client-registration.enabled` and defaults to disabled in application code. The current base Config Server file `config/webtools-auth.yaml` explicitly enables it. The current `config-public/webtools-auth-public.yaml` overlay does not override the flag, and there is no `webtools-auth-mcp.yaml` overlay in the current Config Server tree. The base setting is therefore inherited by the public profile unless a later profile-specific override is added. Verify effective property sources before deployment; keep DCR enabled only in environments deliberately used for integration testing.
