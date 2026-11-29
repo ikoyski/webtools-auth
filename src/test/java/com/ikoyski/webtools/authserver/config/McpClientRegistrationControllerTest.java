@@ -472,6 +472,24 @@ class McpClientRegistrationControllerTest {
     }
 
     @Test
+    void identifiesOnlyRfc1918PrivateLanIpv4Hosts() {
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("10.0.0.5"));
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("172.16.0.5"));
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("172.31.255.254"));
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("192.168.0.22"));
+
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("172.15.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("172.32.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("192.167.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("100.64.0.5"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("203.0.113.10"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("192.168.0.256"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("example.test"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4("2001:db8::1"));
+        assertFalse(McpClientRegistrationController.isPrivateLanIpv4(null));
+    }
+
+    @Test
     void rejectsUnsafeOperatorConfiguredRedirectUris() {
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
@@ -485,6 +503,21 @@ class McpClientRegistrationControllerTest {
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
                         "https://jarvis.example.test/auth/callback?next=https://evil.test"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "https://jarvis.example.test/auth/callback#fragment"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "https://user@jarvis.example.test/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://192.168.0.22/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://192.168.0.22:0/auth/callback"));
+        assertThrows(IllegalArgumentException.class,
+                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
+                        "http://192.168.0.22:65536/auth/callback"));
     }
 
     private McpClientRegistrationController controller(boolean enabled) {
