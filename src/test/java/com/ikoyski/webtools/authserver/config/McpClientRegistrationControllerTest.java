@@ -430,7 +430,7 @@ class McpClientRegistrationControllerTest {
     void acceptsOnlyTheExactOperatorConfiguredJarvisCallback() {
         String callback = "https://jarvis.example.test/auth/callback";
         Map<String, Object> request = Map.of(
-                "client_name", "Jarvis Command — Kanban",
+                "client_name", "Jarvis Command - Kanban",
                 "redirect_uris", List.of(callback),
                 "grant_types", List.of("authorization_code", "refresh_token"),
                 "response_types", List.of("code"),
@@ -441,7 +441,7 @@ class McpClientRegistrationControllerTest {
         assertEquals(HttpStatus.CREATED, accepted.getStatusCode());
 
         Map<String, Object> wrongCallback = Map.of(
-                "client_name", "Jarvis Command — Kanban",
+                "client_name", "Jarvis Command - Kanban",
                 "redirect_uris", List.of(callback + "/other"),
                 "grant_types", List.of("authorization_code", "refresh_token"),
                 "response_types", List.of("code"),
