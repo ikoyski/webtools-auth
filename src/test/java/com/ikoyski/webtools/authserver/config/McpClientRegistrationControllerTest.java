@@ -453,7 +453,7 @@ class McpClientRegistrationControllerTest {
 
     @Test
     void acceptsExactOperatorConfiguredPrivateLanHttpCallback() {
-        String callback = "http://192.168.0.22:87/auth/callback";
+        String callback = "http://192.168.1.100:87/auth/callback";
         assertEquals(Set.of(callback),
                 McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(callback));
 
@@ -476,7 +476,7 @@ class McpClientRegistrationControllerTest {
         assertTrue(McpClientRegistrationController.isPrivateLanIpv4("10.0.0.5"));
         assertTrue(McpClientRegistrationController.isPrivateLanIpv4("172.16.0.5"));
         assertTrue(McpClientRegistrationController.isPrivateLanIpv4("172.31.255.254"));
-        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("192.168.0.22"));
+        assertTrue(McpClientRegistrationController.isPrivateLanIpv4("192.168.1.100"));
 
         assertFalse(McpClientRegistrationController.isPrivateLanIpv4("172.15.0.5"));
         assertFalse(McpClientRegistrationController.isPrivateLanIpv4("172.32.0.5"));
@@ -511,10 +511,10 @@ class McpClientRegistrationControllerTest {
                         "https://user@jarvis.example.test/auth/callback"));
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
-                        "http://192.168.0.22:0/auth/callback"));
+                        "http://192.168.1.100:0/auth/callback"));
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
-                        "http://192.168.0.22:65536/auth/callback"));
+                        "http://192.168.1.100:65536/auth/callback"));
     }
 
     private McpClientRegistrationController controller(boolean enabled) {
