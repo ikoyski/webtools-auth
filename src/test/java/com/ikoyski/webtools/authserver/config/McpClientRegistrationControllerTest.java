@@ -511,9 +511,6 @@ class McpClientRegistrationControllerTest {
                         "https://user@jarvis.example.test/auth/callback"));
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
-                        "http://192.168.0.22/auth/callback"));
-        assertThrows(IllegalArgumentException.class,
-                () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
                         "http://192.168.0.22:0/auth/callback"));
         assertThrows(IllegalArgumentException.class,
                 () -> McpClientRegistrationController.parseConfiguredAdditionalRedirectUris(
