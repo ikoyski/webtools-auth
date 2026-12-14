@@ -252,8 +252,10 @@ Requirements: JDK 21, Maven, reachable PostgreSQL database, Config Server config
 
 ```bash
 ./mvnw clean verify
-./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=private ./mvnw spring-boot:run
 ```
+
+Local Maven runs use the `private` profile, which imports the development Config Server at `http://localhost:8089`. The production Dockerfile activates the `homelab` application profile; the production Compose service also sets `SPRING_CLOUD_CONFIG_PROFILE=homelab` to select the matching remote configuration. The Render-specific `Dockerfile.render` continues to activate the `public` profile. The base `application.yaml` intentionally contains no Config Server URL, so one deployment cannot accidentally inherit another environment's endpoint.
 
 Inspect the published metadata and keys:
 
