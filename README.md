@@ -255,6 +255,8 @@ Requirements: JDK 21, Maven, reachable PostgreSQL database, Config Server config
 ./mvnw spring-boot:run
 ```
 
+Local Maven runs from OpenVSCode on dev-pve use the default profile in `application.yaml`, which imports the development Config Server at `http://localhost:8089`. That local import is restricted to the `default` profile, so it is not attempted by deployments using another profile. The production Dockerfile activates the `homelab` application profile and loads `application-homelab.yaml`, which imports the Config Server at `http://webtools-config-server:8189`; production Compose supplies the Config Server credentials and selects its remote `homelab` profile with `SPRING_CLOUD_CONFIG_PROFILE=homelab`. The Render-specific `Dockerfile.render` continues to activate the `public` profile and use `application-public.yaml`.
+
 Inspect the published metadata and keys:
 
 ```bash

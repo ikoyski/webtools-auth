@@ -142,6 +142,8 @@ Use JDK 21 and Maven Wrapper:
 ./mvnw spring-boot:run
 ```
 
+Local Maven runs from OpenVSCode on dev-pve use the default profile in `application.yaml`, which imports the development Config Server at `http://localhost:8089`. The local import is restricted to the `default` profile, so homelab and public deployments do not attempt the localhost endpoint. The production Dockerfile activates the `homelab` application profile and loads `application-homelab.yaml`; production Compose supplies the Config Server credentials and selects the remote `homelab` profile with `SPRING_CLOUD_CONFIG_PROFILE=homelab`. The Render-specific `Dockerfile.render` continues to activate the `public` profile and use `application-public.yaml`.
+
 Before completing a change:
 1. Add or update tests for client seeding, token claims, identity mapping or security behavior as appropriate.
 2. Run `./mvnw clean verify`.
