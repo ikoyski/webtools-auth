@@ -139,8 +139,10 @@ Use JDK 21 and Maven Wrapper:
 
 ```bash
 ./mvnw clean verify
-./mvnw spring-boot:run
+SPRING_PROFILES_ACTIVE=private ./mvnw spring-boot:run
 ```
+
+Local Maven runs use the `private` profile for the development Config Server at `http://localhost:8089`. The production Dockerfile activates the `homelab` application profile, while production Compose explicitly selects the `homelab` Config Server profile with `SPRING_CLOUD_CONFIG_PROFILE=homelab`. The Render-specific `Dockerfile.render` continues to use the `public` profile. Keep Config Server URLs out of the base `application.yaml` so deployment environments cannot inherit a localhost fallback.
 
 Before completing a change:
 1. Add or update tests for client seeding, token claims, identity mapping or security behavior as appropriate.
