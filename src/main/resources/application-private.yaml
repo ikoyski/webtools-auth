@@ -1,9 +1,0 @@
-# Local-development profile for the Config Server running on dev-pve.
-# Production uses the homelab profile and supplies its Config Server URL through Compose.
-spring:
-  config:
-    import: "optional:configserver:http://localhost:8089"
-  cloud:
-    config:
-      username: user
-      password: password
