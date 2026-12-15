@@ -294,3 +294,11 @@ The service is deployed separately from the API gateway. Restrict and rate-limit
 - `webtools-api-gateway` — public routing and gateway-side token/resource protection.
 - `webtools-kanban-mcp` — MCP resource server that validates the issued JWT and forwards it to the Kanban API.
 - `webtools-kanban` — Kanban frontend and user experience.
+
+## Homelab deployment context
+
+This repository owns the shared Webtools OAuth 2.0 / OIDC identity server. Homelab production deployment is a separate Compose service with persistent identity data and signing-key mounts.
+
+Private deployment owner: `ikoyski/myhomelab`, `pve/prod-pve/`. The live issuer and host-local secret paths are documented privately.
+
+The application repository owns application code and tests; it does not prove the deployed container, image digest, host route or current runtime health. The private homelab repository is the source of truth for deployment definitions. Read its `docs/agent-start-here.md`, `docs/repository-catalog.md`, and the target guest's local README/Compose/Caddy files before changing deployment behavior. If you cannot access that private repository, do not infer private hostnames, addresses, ports, mounts, credentials or live status. Ask for authorized context. Never publish private host mappings, OAuth identifiers, user allowlists, credentials, certificates or tunnel tokens here.
