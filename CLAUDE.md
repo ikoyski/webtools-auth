@@ -152,3 +152,7 @@ Before completing a change:
 5. Update README and this file when behavior or operations change.
 
 Never report a build, provider integration or end-to-end OAuth test as passing unless it was actually run.
+
+## Homelab deployment context
+
+Before changing deployment, routing, environment variables, secrets, persistence or monitoring, read the private `ikoyski/myhomelab` repository's `docs/agent-start-here.md` and `docs/repository-catalog.md`, then inspect the target guest's Compose/Caddy definitions. This repository describes application code, not live runtime state. If the private deployment repository is unavailable, do not guess host/IP/port/mount/secret values or claim the service is running. Keep internal topology and private runtime values out of this repository.
